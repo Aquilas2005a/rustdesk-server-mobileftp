@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Windows server binaries
+    name: Build Windows server binaries (debug)
     runs-on: windows-2022
     steps:
       - name: Checkout source and submodules
@@ -31,15 +31,15 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - name: Build RustDesk server
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc --bins
+        run: cargo build --locked --target x86_64-pc-windows-msvc --bins
 
       - name: Upload Windows binaries
         uses: actions/upload-artifact@v4
         with:
-          name: MobileFTP-RustDesk-Server-Windows
+          name: MobileFTP-RustDesk-Server-Windows-debug
           path: |
-            target/x86_64-pc-windows-msvc/release/hbbs.exe
-            target/x86_64-pc-windows-msvc/release/hbbr.exe
-            target/x86_64-pc-windows-msvc/release/rustdesk-utils.exe
+            target/x86_64-pc-windows-msvc/debug/hbbs.exe
+            target/x86_64-pc-windows-msvc/debug/hbbr.exe
+            target/x86_64-pc-windows-msvc/debug/rustdesk-utils.exe
           if-no-files-found: error
           retention-days: 14
