@@ -32,6 +32,16 @@ pub(crate) struct PeerInfo {
     pub(crate) ip: String,
 }
 
+#[derive(Serialize)]
+pub(crate) struct DeviceStatus {
+    pub(crate) id: String,
+    pub(crate) online: bool,
+    pub(crate) address: String,
+    pub(crate) platform: Option<String>,
+    pub(crate) version: Option<String>,
+    pub(crate) last_seen_seconds: Option<u64>,
+}
+
 pub(crate) struct Peer {
     pub(crate) socket_addr: SocketAddr,
     pub(crate) last_reg_time: Instant,
@@ -179,5 +189,46 @@ impl PeerMap {
     #[inline]
     pub(crate) async fn is_in_memory(&self, id: &str) -> bool {
         self.map.read().await.contains_key(id)
+    }
+
+    pub(crate) async fn device_status(&self) -> ResultType<Vec<DeviceStatus>> {
+        const ONLINE_WINDOW_SECONDS: u64 = 90;
+
+        let stored_peers = self.db.get_peers().await?;
+        let online_peers: HashMap<String, LockPeer> = self
+            .map
+            .read()
+            .await
+            .iter()
+            .map(|(id, peer)| (id.clone(), peer.clone()))
+            .collect();
+        let mut devices = Vec::with_capacity(stored_peers.len());
+
+        for stored in stored_peers {
+            let saved_info = serde_json::from_str::<PeerInfo>(&stored.info).unwrap_or_default();
+            let live_peer = online_peers.get(&stored.id);
+            let (online, address, last_seen_seconds) = if let Some(peer) = live_peer {
+                let peer = peer.read().await;
+                let age = peer.last_reg_time.elapsed().as_secs();
+                (
+                    age <= ONLINE_WINDOW_SECONDS,
+                    peer.socket_addr.ip().to_string(),
+                    Some(age),
+                )
+            } else {
+                (false, saved_info.ip, None)
+            };
+
+            devices.push(DeviceStatus {
+                id: stored.id,
+                online,
+                address,
+                platform: None,
+                version: None,
+                last_seen_seconds,
+            });
+        }
+
+        Ok(devices)
     }
 }

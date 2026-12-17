@@ -185,6 +185,7 @@ impl RendezvousServer {
         let nat_port = port - 1;
         let ws_port = port + 2;
         let pm = PeerMap::new().await?;
+        let admin_peers = pm.clone();
         log::info!("serial={}", serial);
         let rendezvous_servers = get_servers(&get_arg("rendezvous-servers"), "rendezvous-servers");
         let mut socket = create_udp_listener(bind_addr, port, rmem).await?;
@@ -221,6 +222,11 @@ impl RendezvousServer {
                 local_ip,
             }),
         };
+        tokio::spawn(async move {
+            if let Err(error) = crate::admin_api::start(admin_peers).await {
+                log::error!("MobileFTP admin console stopped: {error}");
+            }
+        });
         log::info!("mask: {:?}", rs.inner.mask);
         log::info!("local-ip: {:?}", rs.inner.local_ip);
         std::env::set_var("PORT_FOR_API", port.to_string());
